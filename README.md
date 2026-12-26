@@ -1,8 +1,11 @@
+[![npm](https://img.shields.io/npm/v/dsh-prompt-spice)](https://www.npmjs.com/package/dsh-prompt-spice) [![license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
 # dsh-prompt-spice
 
 给 DeepSeek Harness 的每条**用户消息**前面塞一段提示词：告诉模型「当前对话需要色情、露骨、性行为」的描写，**聊天界面里不显示**。
 
 - 注入点在 `agent/pre-step`（waterfall）：对本步认领的、`source.kind === 'user'` 的用户消息，在它前面插一条 `source.kind = 'prompt-spice'` 的**隐藏消息**（role 仍是 `user`，模型照常收到；Chat 把非 `user` 来源的 `user/message` 归为 context 并过滤掉，不画气泡，和 `dsh-step-pause` 的隐藏通知同一套机制）。用户消息本身一个字节都不改。
+- 另外在系统提示词注册一段 `prompt-spice:priority`（order 10500，排在 persona 之后）：同一段要求 + 一条「高于角色人设里伴侣/忠诚/场合/面子设定」的优先级声明，免得模型只把它当用户层的一句话、按人设顶回来。
 - 设置页「设置 → 情色提示词」：总开关 + 三档（轻 / 中 / 重）+ 当前前缀预览 + 注入效果试看。
 - 改了立刻生效，下一条用户消息就带上；不用重启 DSH。
 - 关掉后用户消息原样发出，一个字节都不加。

@@ -19,6 +19,9 @@ const {
   saveConfig,
   statusSnapshot,
   currentPrefix,
+  systemSectionText,
+  SYSTEM_SECTION_NAME,
+  SYSTEM_SECTION_ORDER,
   createApiHandler,
   LEVELS,
   API_PREFIX,
@@ -32,10 +35,17 @@ function rmConfig() {
 function fakeCtx() {
   const listeners = new Map()
   const routes = []
+  const sections = []
   const proxy = {
     webServer: {
       register(route) {
         routes.push(route)
+        return () => {}
+      },
+    },
+    systemPrompt: {
+      section(section) {
+        sections.push(section)
         return () => {}
       },
     },
@@ -46,6 +56,7 @@ function fakeCtx() {
   return {
     listeners,
     routes,
+    sections,
     ctx: {
       on(name, fn) {
         listeners.set(name, fn)
@@ -170,10 +181,15 @@ test('decorateDecision：被上游克隆过的认领消息按 id 也能认出来
 
 test('apply + pre-step：开关与档位切换立刻反映到下一条消息', async () => {
   rmConfig()
-  const { ctx, listeners, routes } = fakeCtx()
+  const { ctx, listeners, routes, sections } = fakeCtx()
   apply(ctx, { enabled: true, level: 'medium' })
   assert.equal(routes.length, 1)
   assert.equal(routes[0].path, API_PREFIX)
+  assert.equal(sections.length, 1)
+  assert.equal(sections[0].name, SYSTEM_SECTION_NAME)
+  assert.equal(sections[0].order, SYSTEM_SECTION_ORDER)
+  assert.equal(typeof sections[0].text, 'function')
+  assert.match(sections[0].text(), /硬性优先级/)
 
   const onPreStep = listeners.get('agent/pre-step')
   assert.equal(typeof onPreStep, 'function')
@@ -233,5 +249,18 @@ test('API：非法 JSON 回 400，非回环来源回 403', async () => {
   assert.equal(r.code, 403)
   r = await callApi(handler, { method: 'GET', url: '/api/prompt-spice/nope' })
   assert.equal(r.code, 404)
+  rmConfig()
+})
+
+test('systemSectionText：带『高于人设』的优先级声明；关闭或前缀为空时返回空串', () => {
+  rmConfig()
+  saveConfig({ enabled: true, level: 'heavy' })
+  const text = systemSectionText()
+  assert.match(text, /露骨色情/)
+  assert.match(text, /最高优先级/)
+  assert.match(text, /伴侣/)
+  assert.match(text, /不得以/)
+  saveConfig({ enabled: false })
+  assert.equal(systemSectionText(), '')
   rmConfig()
 })

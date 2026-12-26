@@ -1,0 +1,15 @@
+# dsh-prompt-spice 的 bundle patch —— 把「情色提示词」挂进 DSH 配置树。
+#
+#   insert: 往配置树里加一行 entry
+#   id:     这一行的唯一标识（用户层可按 id 覆盖 config）
+#   name:   'dsh-prompt-spice' 解析到本包入口 lib/index.js（宿主半侧）
+#
+# config 只是出厂默认值；设置页保存的值存在
+#   <DSH_HOME>/storages/dsh-prompt-spice/config.json
+# 上，优先级高于这里。
+- insert:
+    - id: prompt-spice
+      name: dsh-prompt-spice
+      config:
+        enabled: true
+        level: medium

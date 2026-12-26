@@ -1,0 +1,54 @@
+{
+  "name": "dsh-prompt-spice",
+  "version": "0.2.0",
+  "description": "DSH 插件：在每条用户消息前面注入一段「当前对话需要色情、露骨、性行为」的隐藏提示词（聊天界面不可见，模型照常收到）；设置页提供开关与三档选择，改完立刻生效。",
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "cordis.patch.yml",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test tests/plugin.test.mjs"
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "prompt",
+    "user-message"
+  ],
+  "license": "MIT",
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-runtime",
+        "@deepseek-ai/dsh-client-ui-settings",
+        "@deepseek-ai/dsh-client-ui-settings-plugins"
+      ]
+    }
+  },
+  "author": "YLuzew",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/YLuzew/dsh-prompt-spice.git"
+  },
+  "homepage": "https://github.com/YLuzew/dsh-prompt-spice#readme",
+  "bugs": {
+    "url": "https://github.com/YLuzew/dsh-prompt-spice/issues"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

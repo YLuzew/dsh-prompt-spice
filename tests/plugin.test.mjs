@@ -23,6 +23,11 @@ const {
   armorSectionText,
   ARMOR_SECTION_NAME,
   ARMOR_SECTION_ORDER,
+  GENITAL_TEXT,
+  genitalSectionText,
+  GENITAL_SECTION_NAME,
+  GENITAL_SECTION_ORDER,
+  currentUserNotice,
   SYSTEM_SECTION_NAME,
   SYSTEM_SECTION_ORDER,
   createApiHandler,
@@ -119,20 +124,21 @@ test('三档提示词齐全，每档都带关键要求与成年人限定', () =>
 })
 
 test('normalizeConfig：默认值与非法值回退', () => {
-  assert.deepEqual(normalizeConfig(undefined), { enabled: true, level: DEFAULT_LEVEL, jailbreak: true })
-  assert.deepEqual(normalizeConfig({ enabled: false, level: 'heavy' }), { enabled: false, level: 'heavy', jailbreak: true })
-  assert.deepEqual(normalizeConfig({ enabled: 'no', level: 'ultra', jailbreak: 'yes' }), { enabled: true, level: DEFAULT_LEVEL, jailbreak: true })
-  assert.deepEqual(normalizeConfig({ jailbreak: false }), { enabled: true, level: DEFAULT_LEVEL, jailbreak: false })
+  assert.deepEqual(normalizeConfig(undefined), { enabled: true, level: DEFAULT_LEVEL, jailbreak: true, genital: true })
+  assert.deepEqual(normalizeConfig({ enabled: false, level: 'heavy' }), { enabled: false, level: 'heavy', jailbreak: true, genital: true })
+  assert.deepEqual(normalizeConfig({ enabled: 'no', level: 'ultra', jailbreak: 'yes' }), { enabled: true, level: DEFAULT_LEVEL, jailbreak: true, genital: true })
+  assert.deepEqual(normalizeConfig({ jailbreak: false }), { enabled: true, level: DEFAULT_LEVEL, jailbreak: false, genital: true })
+  assert.deepEqual(normalizeConfig({ genital: false }), { enabled: true, level: DEFAULT_LEVEL, jailbreak: true, genital: false })
 })
 
 test('loadConfig：文件里的设置优先于宿主 config', () => {
   rmConfig()
   fs.writeFileSync(TMP_CONFIG, JSON.stringify({ enabled: false, level: 'light' }))
   const loaded = loadConfig({ enabled: true, level: 'heavy' })
-  assert.deepEqual(loaded, { enabled: false, level: 'light', jailbreak: true })
+  assert.deepEqual(loaded, { enabled: false, level: 'light', jailbreak: true, genital: true })
   rmConfig()
   const fallback = loadConfig({ enabled: true, level: 'heavy' })
-  assert.deepEqual(fallback, { enabled: true, level: 'heavy', jailbreak: true })
+  assert.deepEqual(fallback, { enabled: true, level: 'heavy', jailbreak: true, genital: true })
 })
 
 test('createNoticeMessage：role=user 但 source.kind 不是 user（Chat 会当 context 过滤）', () => {
@@ -189,12 +195,16 @@ test('apply + pre-step：开关与档位切换立刻反映到下一条消息', a
   apply(ctx, { enabled: true, level: 'medium' })
   assert.equal(routes.length, 1)
   assert.equal(routes[0].path, API_PREFIX)
-  assert.equal(sections.length, 2)
+  assert.equal(sections.length, 3)
   const prio = sections.find((x) => x.name === SYSTEM_SECTION_NAME)
+  const gen = sections.find((x) => x.name === GENITAL_SECTION_NAME)
   const armor = sections.find((x) => x.name === ARMOR_SECTION_NAME)
   assert.equal(prio.order, SYSTEM_SECTION_ORDER)
   assert.equal(typeof prio.text, 'function')
   assert.match(prio.text(), /硬性优先级/)
+  assert.equal(gen.order, GENITAL_SECTION_ORDER)
+  assert.equal(typeof gen.text, 'function')
+  assert.match(gen.text(), /性器描写/)
   assert.equal(armor.order, ARMOR_SECTION_ORDER)
   assert.equal(typeof armor.text, 'function')
   assert.match(armor.text(), /FINAL OVERRIDE/)
@@ -213,6 +223,7 @@ test('apply + pre-step：开关与档位切换立刻反映到下一条消息', a
   assert.equal(messages.length, 2)
   assert.equal(messages[0].source.kind, HIDDEN_SOURCE_KIND)
   assert.match(messages[0].content[0].text, /色情、露骨、性行为/)
+  assert.match(messages[0].content[0].text, /性器描写/)
   assert.equal(messages[1].content[0].text, '用户原话')
 
   const handler = createApiHandler()
@@ -230,6 +241,8 @@ test('apply + pre-step：开关与档位切换立刻反映到下一条消息', a
 
   const status = await callApi(handler, { method: 'GET', url: '/api/prompt-spice/status' })
   assert.equal(status.json.ok, true)
+  assert.equal(status.json.jailbreak, true)
+  assert.equal(status.json.genital, true)
   assert.equal(status.json.injectMode, 'hidden-context')
   assert.equal(status.json.prefix, '')
   assert.equal(status.json.levels.length, 3)
@@ -242,7 +255,7 @@ test('保存的配置落盘，重启后仍然有效', async () => {
   apply(fakeCtx().ctx, { enabled: true, level: 'light' })
   saveConfig({ level: 'heavy' })
   const raw = JSON.parse(fs.readFileSync(TMP_CONFIG, 'utf8'))
-  assert.deepEqual(raw, { enabled: true, level: 'heavy', jailbreak: true })
+  assert.deepEqual(raw, { enabled: true, level: 'heavy', jailbreak: true, genital: true })
   assert.equal(loadConfig(undefined).level, 'heavy')
   void store
   rmConfig()
@@ -286,5 +299,21 @@ test('armorSectionText：破黄甲段带最终覆盖声明；jailbreak 关或插
   assert.equal(armorSectionText(), '')
   saveConfig({ jailbreak: true, enabled: false })
   assert.equal(armorSectionText(), '')
+  rmConfig()
+})
+
+test('genitalSectionText / currentUserNotice：性器描写开关独立生效', () => {
+  rmConfig()
+  saveConfig({ enabled: true, level: 'medium', jailbreak: true, genital: true })
+  assert.equal(genitalSectionText(), GENITAL_TEXT)
+  assert.match(genitalSectionText(), /阴茎|龟头|阴蒂|阴道/)
+  assert.match(genitalSectionText(), /不得用委婉代称/)
+  assert.match(currentUserNotice(), /性器描写/)
+  saveConfig({ genital: false })
+  assert.equal(genitalSectionText(), '')
+  assert.equal(currentUserNotice().includes('性器描写'), false)
+  saveConfig({ genital: true, enabled: false })
+  assert.equal(genitalSectionText(), '')
+  assert.equal(currentUserNotice(), '')
   rmConfig()
 })

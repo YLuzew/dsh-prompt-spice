@@ -13,3 +13,4 @@
       config:
         enabled: true
         level: medium
+        jailbreak: true

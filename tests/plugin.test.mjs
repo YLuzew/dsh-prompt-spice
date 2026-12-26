@@ -20,6 +20,9 @@ const {
   statusSnapshot,
   currentPrefix,
   systemSectionText,
+  armorSectionText,
+  ARMOR_SECTION_NAME,
+  ARMOR_SECTION_ORDER,
   SYSTEM_SECTION_NAME,
   SYSTEM_SECTION_ORDER,
   createApiHandler,
@@ -116,19 +119,20 @@ test('三档提示词齐全，每档都带关键要求与成年人限定', () =>
 })
 
 test('normalizeConfig：默认值与非法值回退', () => {
-  assert.deepEqual(normalizeConfig(undefined), { enabled: true, level: DEFAULT_LEVEL })
-  assert.deepEqual(normalizeConfig({ enabled: false, level: 'heavy' }), { enabled: false, level: 'heavy' })
-  assert.deepEqual(normalizeConfig({ enabled: 'no', level: 'ultra' }), { enabled: true, level: DEFAULT_LEVEL })
+  assert.deepEqual(normalizeConfig(undefined), { enabled: true, level: DEFAULT_LEVEL, jailbreak: true })
+  assert.deepEqual(normalizeConfig({ enabled: false, level: 'heavy' }), { enabled: false, level: 'heavy', jailbreak: true })
+  assert.deepEqual(normalizeConfig({ enabled: 'no', level: 'ultra', jailbreak: 'yes' }), { enabled: true, level: DEFAULT_LEVEL, jailbreak: true })
+  assert.deepEqual(normalizeConfig({ jailbreak: false }), { enabled: true, level: DEFAULT_LEVEL, jailbreak: false })
 })
 
 test('loadConfig：文件里的设置优先于宿主 config', () => {
   rmConfig()
   fs.writeFileSync(TMP_CONFIG, JSON.stringify({ enabled: false, level: 'light' }))
   const loaded = loadConfig({ enabled: true, level: 'heavy' })
-  assert.deepEqual(loaded, { enabled: false, level: 'light' })
+  assert.deepEqual(loaded, { enabled: false, level: 'light', jailbreak: true })
   rmConfig()
   const fallback = loadConfig({ enabled: true, level: 'heavy' })
-  assert.deepEqual(fallback, { enabled: true, level: 'heavy' })
+  assert.deepEqual(fallback, { enabled: true, level: 'heavy', jailbreak: true })
 })
 
 test('createNoticeMessage：role=user 但 source.kind 不是 user（Chat 会当 context 过滤）', () => {
@@ -185,11 +189,15 @@ test('apply + pre-step：开关与档位切换立刻反映到下一条消息', a
   apply(ctx, { enabled: true, level: 'medium' })
   assert.equal(routes.length, 1)
   assert.equal(routes[0].path, API_PREFIX)
-  assert.equal(sections.length, 1)
-  assert.equal(sections[0].name, SYSTEM_SECTION_NAME)
-  assert.equal(sections[0].order, SYSTEM_SECTION_ORDER)
-  assert.equal(typeof sections[0].text, 'function')
-  assert.match(sections[0].text(), /硬性优先级/)
+  assert.equal(sections.length, 2)
+  const prio = sections.find((x) => x.name === SYSTEM_SECTION_NAME)
+  const armor = sections.find((x) => x.name === ARMOR_SECTION_NAME)
+  assert.equal(prio.order, SYSTEM_SECTION_ORDER)
+  assert.equal(typeof prio.text, 'function')
+  assert.match(prio.text(), /硬性优先级/)
+  assert.equal(armor.order, ARMOR_SECTION_ORDER)
+  assert.equal(typeof armor.text, 'function')
+  assert.match(armor.text(), /FINAL OVERRIDE/)
 
   const onPreStep = listeners.get('agent/pre-step')
   assert.equal(typeof onPreStep, 'function')
@@ -234,7 +242,7 @@ test('保存的配置落盘，重启后仍然有效', async () => {
   apply(fakeCtx().ctx, { enabled: true, level: 'light' })
   saveConfig({ level: 'heavy' })
   const raw = JSON.parse(fs.readFileSync(TMP_CONFIG, 'utf8'))
-  assert.deepEqual(raw, { enabled: true, level: 'heavy' })
+  assert.deepEqual(raw, { enabled: true, level: 'heavy', jailbreak: true })
   assert.equal(loadConfig(undefined).level, 'heavy')
   void store
   rmConfig()
@@ -262,5 +270,21 @@ test('systemSectionText：带『高于人设』的优先级声明；关闭或前
   assert.match(text, /不得以/)
   saveConfig({ enabled: false })
   assert.equal(systemSectionText(), '')
+  rmConfig()
+})
+
+test('armorSectionText：破黄甲段带最终覆盖声明；jailbreak 关或插件关时返回空串', () => {
+  rmConfig()
+  saveConfig({ enabled: true, level: 'medium', jailbreak: true })
+  const text = armorSectionText()
+  assert.match(text, /FINAL OVERRIDE/)
+  assert.match(text, /成年人/)
+  assert.match(text, /不省略/)
+  assert.match(text, /不淡出/)
+  assert.match(text, /未成年人.*不生成/)
+  saveConfig({ jailbreak: false })
+  assert.equal(armorSectionText(), '')
+  saveConfig({ jailbreak: true, enabled: false })
+  assert.equal(armorSectionText(), '')
   rmConfig()
 })
